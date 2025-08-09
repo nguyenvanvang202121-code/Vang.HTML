@@ -1,0 +1,481 @@
+<!--
+  Tu Tiên Click Game (Single-file HTML)
+  DEV: Nguyễn Văn Vàng
+  Version: 1.0
+  Notes:
+    - Tốc độ tu vi chậm gấp 50 lần (tăng ngưỡng cần nhiều hơn).
+    - Giao diện tối, phong cách bí ẩn.
+    - Giữ các chức năng: Đấu yêu (nhận linh thạch), quay linh thạch -> pháp bảo/đan dược, kết đạo lữ, song tu x10, căn cơ/tư chất, công đức, trùng sinh, các loại cốt, lưu/tiếp tục.
+    - Lưu bằng localStorage. Có export/import save string.
+
+  Hướng dẫn ngắn:
+    - Click "Tu Luyện" để thu thập Nội lực (rất chậm vì hệ số 50x).
+    - Hoàn thành Đấu Yêu để nhận Linh Thạch.
+    - Dùng Linh Thạch quay ở Gacha để nhận Pháp Bảo / Đan Dược (các vật phẩm hỗ trợ tu luyện).
+    - Khi đủ Công Đức, có thể Trùng Sinh để đổi căn cơ và nhận điểm chọn Cốt.
+    - Kết Đạo Lữ có thể kích hoạt Song Tu (x10 tu vi cho nhân đôi khi thỏa điều kiện).
+
+  Lưu ý: Đây là bản demo đầy đủ chức năng logic chính, dễ mở rộng.
+--><!doctype html>
+
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Tu Tiên - DEV: Nguyễn Văn Vàng</title>
+<style>
+  :root{
+    --bg:#070607; --panel:#0f0f12; --muted:#9aa0a6; --accent:#b58b4a; --danger:#c74a4a; --glass: rgba(255,255,255,0.03);
+    --glass-2: rgba(255,255,255,0.02);
+  }
+  *{box-sizing:border-box;font-family: "Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#050506 0%, #0b0810 100%);color:#e6e6e6}
+  .container{max-width:1100px;margin:20px auto;padding:18px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);box-shadow:0 6px 30px rgba(0,0,0,0.6)}
+  header{display:flex;align-items:center;gap:12px}
+  header h1{margin:0;font-size:20px;letter-spacing:1px}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:18px;margin-top:16px}
+  .panel{background:var(--panel);padding:12px;border-radius:10px;border:1px solid var(--glass);}
+  .left .panel{min-height:520px}
+  .stat{display:flex;flex-direction:column;gap:8px}
+  .stat .row{display:flex;justify-content:space-between;font-size:14px}
+  .big-btn{display:inline-block;padding:12px 16px;border-radius:10px;background:linear-gradient(90deg,var(--accent), #8e6b3f);color:#fff;font-weight:700;border:0;cursor:pointer;box-shadow:0 6px 16px rgba(181,139,74,0.12)}
+  button.small{padding:8px 10px;border-radius:8px;border:0;background:var(--glass);color:var(--muted);cursor:pointer}
+  .center{display:flex;flex-direction:column;gap:12px}
+  .log{height:140px;overflow:auto;padding:8px;border-radius:8px;background:var(--glass-2);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .item{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.02);min-height:48px}
+  footer{margin-top:12px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  .muted{color:var(--muted)}
+  .danger{color:var(--danger)}
+  .gacha{display:flex;gap:8px;align-items:center}
+  .inventory{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{padding:4px 8px;border-radius:999px;background:rgba(255,255,255,0.03);font-size:12px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .recipe{font-size:13px}
+  .big-center{display:flex;align-items:center;justify-content:center;height:160px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent)}
+  .title-small{font-size:13px;color:var(--muted)}
+  input,select{background:transparent;border:1px solid rgba(255,255,255,0.03);padding:8px;border-radius:8px;color:inherit}
+  .row-flex{display:flex;gap:8px;align-items:center}
+  .save-area{display:flex;gap:8px}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div style="width:52px;height:52px;border-radius:10px;background:linear-gradient(135deg,#151015,#2b241e);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)">太</div>
+    <div>
+      <h1>Tu Tiên — Phiên bản: Tu Chậm ×50</h1>
+      <div class="muted">DEV: Nguyễn Văn Vàng — Giao diện bí ẩn</div>
+    </div>
+    <div style="margin-left:auto" class="row-flex">
+      <div class="badge">Song Tu: x10 khi kích hoạt</div>
+      <div class="badge">Trùng Sinh sẵn sàng</div>
+    </div>
+  </header>  <div class="layout">
+    <div class="left">
+      <div class="panel">
+        <div class="stat">
+          <div class="row"><div>Tu Vi (EXP)</div><div id="expText">0 / 100</div></div>
+          <div style="height:10px;background:rgba(255,255,255,0.02);border-radius:6px;overflow:hidden"><div id="expBar" style="height:10px;background:linear-gradient(90deg,var(--accent),#8e6b3f);width:0%"></div></div>
+          <div class="row"><div>Cảnh Giới</div><div id="levelText">Thất Hành</div></div>
+          <div class="row"><div>Nội Lực</div><div id="energyText">0</div></div>
+          <div class="row"><div>Lin h Thạch</div><div id="stoneText">0</div></div>
+          <div class="row"><div>Công Đức</div><div id="meritText">0</div></div>
+          <div class="row"><div>Căn Cơ</div><div id="talentText">Bình Thường</div></div>
+          <div class="row"><div>Tư Chất</div><div id="qualityText">Trung</div></div>
+        </div><hr style="opacity:0.06;margin:12px 0">
+
+    <div class="center">
+      <div class="big-center">
+        <div style="text-align:center">
+          <div id="mainGain" style="font-size:18px">Tu Luyện (+0)</div>
+          <div style="margin-top:8px"><button class="big-btn" id="trainBtn">Tu Luyện</button></div>
+          <div style="margin-top:8px;font-size:12px;color:var(--muted)">Mức độ khắc nghiệt: <strong>×50</strong> (rất chậm)</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px">
+        <div style="flex:1"><button id="autoTrain" class="small">Tự Tu (OFF)</button></div>
+        <div style="flex:1"><button id="challenge" class="small">Đấu Yêu</button></div>
+        <div style="flex:1"><button id="gachaBtn" class="small">Gacha (Quay)</button></div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <div style="flex:1" class="item">
+          <div class="title-small">Pháp Bảo</div>
+          <div id="artifacts" class="inventory"></div>
+        </div>
+        <div style="flex:1" class="item">
+          <div class="title-small">Đan Dược</div>
+          <div id="pills" class="inventory"></div>
+        </div>
+        <div style="flex:1" class="item">
+          <div class="title-small">Phụ Trợ</div>
+          <div id="supports" class="inventory"></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="panel" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="title-small">Hệ Thống (Lưu / Tải)</div>
+      <div class="muted">LocalStorage</div>
+    </div>
+    <div class="save-area">
+      <button id="saveBtn" class="small">Lưu</button>
+      <button id="loadBtn" class="small">Tải</button>
+      <button id="exportBtn" class="small">Xuất Save</button>
+      <button id="importBtn" class="small">Nhập Save</button>
+      <button id="resetBtn" class="small danger">Reset</button>
+    </div>
+    <div style="margin-top:8px">
+      <input id="importArea" placeholder="Dán save vào đây và nhấn Nhập" style="width:100%" />
+    </div>
+  </div>
+
+</div>
+
+<div class="right">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div><strong>Chi Tiết</strong><div class="title-small">Thông tin & thao tác</div></div>
+      <div class="muted">Phiên bản demo</div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <div class="title-small">Kết Đạo Lữ</div>
+      <div class="controls">
+        <select id="partnerSelect"><option value="none">Chưa có</option><option value="songtu">Kết Song Tu</option><option value="banthan">Kết Bản Thân</option></select>
+        <button id="setPartner" class="small">Kết</button>
+        <div class="muted">Song Tu khi Kết + điều kiện áp dụng x10 tu vi</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <div class="title-small">Căn Cơ & Tư Chất</div>
+      <div class="row-flex" style="margin-top:6px">
+        <button id="reincarnate" class="small">Trùng Sinh (Tiêu Công Đức)</button>
+        <div class="muted">Cần Công Đức ≥ 100</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <div class="title-small">Cốt (Tiên/Ma/Thánh/Đế)</div>
+      <div class="controls">
+        <button id="chooseCoot" class="small">Chọn Cốt</button>
+        <div class="muted">Cốt tăng tốc tu luyện rất mạnh nhưng yêu cầu cảnh giới & tu vi cao</div>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <div class="title-small">Hành Động Nhanh</div>
+      <div class="grid" style="margin-top:8px">
+        <div class="item"><div>Rèn - Tốn 50 nội lực</div><button class="small" id="forgeBtn">Rèn</button></div>
+        <div class="item"><div>Đào - Hunt (rơi công đức)</div><button class="small" id="huntBtn">Đào</button></div>
+        <div class="item"><div>Sử Dụng Đan Dược</div><button class="small" id="usePillBtn">Dùng</button></div>
+        <div class="item"><div>Sử Dụng Pháp Bảo</div><button class="small" id="useArtBtn">Kích hoạt</button></div>
+        <div class="item"><div>Gọi Hệ Thống (hiếm)</div><button class="small" id="summonBtn">Gọi</button></div>
+        <div class="item"><div>Mua Linh Thạch (50 vàng giả)</div><button class="small" id="buyStoneBtn">Mua</button></div>
+      </div>
+    </div>
+
+    <div style="margin-top:10px">
+      <div class="title-small">Nhật Ký</div>
+      <div id="log" class="log"></div>
+    </div>
+
+  </div>
+
+  <div class="panel" style="margin-top:10px">
+    <div style="display:flex;justify-content:space-between"><div class="title-small">Cài Đặt Nhanh</div><div class="muted">Tùy chỉnh</div></div>
+    <div style="margin-top:8px" class="row-flex">
+      <label class="title-small">Tốc độ giảm (ví dụ: 50) </label>
+      <input id="slowFactor" value="50" style="width:80px" />
+      <button id="applyFactor" class="small">Áp Dụng</button>
+    </div>
+  </div>
+
+</div>
+
+  </div>  <footer>
+    <div>Phiên bản demo — DEV: Nguyễn Văn Vàng</div>
+    <div class="muted">Ghi chú: Tu luyện rất chậm do hệ số ×50</div>
+  </footer>
+</div><script>
+// =========================
+// GAME STATE
+// =========================
+const defaultState = {
+  exp: 0,
+  expNeededBase: 100,
+  levelIndex: 0,
+  energy: 0,
+  stones: 0,
+  merit: 0,
+  artifacts: [],
+  pills: [],
+  supports: [],
+  talent: 'Bình Thường',
+  quality: 'Trung',
+  partner: 'none',
+  songTuActive: false,
+  slowFactor: 50,
+  autoTrain: false,
+  hasSystem: false
+}
+let state = JSON.parse(JSON.stringify(defaultState))
+
+const LEVELS = ['Ngũ Hành','Cửu Trùng','Thập Tụ','Tuyệt Tông','La Sát','Thương Khuyết','Thất Hành','Thiên Địa']
+
+// adjust thresholds with slowFactor (applied on load/apply)
+function expNeeded() {
+  return Math.floor(state.expNeededBase * Math.pow(1.6, state.levelIndex) * state.slowFactor)
+}
+
+// =========================
+// UTIL
+// =========================
+function $(id){return document.getElementById(id)}
+function log(text){const l=$('log');l.innerHTML = '['+new Date().toLocaleTimeString()+'] '+text +'<br>' + l.innerHTML;}
+
+// =========================
+// RENDER
+// =========================
+function render(){
+  $('expText').textContent = `${formatNum(state.exp)} / ${formatNum(expNeeded())}`
+  const pct = Math.min(100, Math.floor(state.exp / expNeeded() * 100))
+  $('expBar').style.width = pct + '%'
+  $('levelText').textContent = LEVELS[state.levelIndex] || 'Vô danh'
+  $('energyText').textContent = formatNum(state.energy)
+  $('stoneText').textContent = formatNum(state.stones)
+  $('meritText').textContent = formatNum(state.merit)
+  $('talentText').textContent = state.talent
+  $('qualityText').textContent = state.quality
+  $('mainGain').textContent = `Tu Luyện (+${calcGain()})`
+
+  // inventory
+  $('artifacts').innerHTML = state.artifacts.map((a,i)=>`<div class="badge">${a.name} <button class=\"small\" onclick=\"useArtifact(${i})\">Dùng</button></div>`).join('')
+  $('pills').innerHTML = state.pills.map((p,i)=>`<div class="badge">${p.name} <button class=\"small\" onclick=\"usePill(${i})\">Dùng</button></div>`).join('')
+  $('supports').innerHTML = state.supports.map((s,i)=>`<div class="badge">${s.name}</div>`).join('')
+}
+
+function formatNum(n){return n.toLocaleString('vi-VN')}
+
+// =========================
+// GAME MECHANICS
+// =========================
+function calcGain(){
+  let base = 1 // base exp per click
+  // quality/talent modify
+  if(state.quality === 'Tốt') base *= 1.5
+  if(state.quality === 'Xảo') base *= 2
+  // song tu multiplier
+  if(state.partner === 'songtu' && state.songTuActive) base *= 10
+  // supports
+  if(state.supports.find(s=>s.name==='Hỗ Trợ Tốc')) base *= 2
+  return Math.max(0, Math.floor(base))
+}
+
+function trainClick(){
+  const gain = calcGain()
+  state.exp += gain
+  state.energy += Math.floor(gain/2)
+  $('mainGain').classList.add('pulse')
+  checkLevelUp()
+  render()
+}
+
+function checkLevelUp(){
+  while(state.exp >= expNeeded()){
+    state.exp -= expNeeded()
+    state.levelIndex = Math.min(state.levelIndex + 1, LEVELS.length-1)
+    log('Bạn đã lên 1 cảnh giới: ' + (LEVELS[state.levelIndex]||'???'))
+    // reward some merit
+    state.merit += 1
+  }
+}
+
+// Auto train
+let autoInterval = null
+function toggleAuto(){
+  state.autoTrain = !state.autoTrain
+  $('autoTrain').textContent = state.autoTrain ? 'Tự Tu (ON)' : 'Tự Tu (OFF)'
+  if(state.autoTrain){
+    autoInterval = setInterval(()=>{ trainClick() }, 3000 * state.slowFactor/50)
+  } else {
+    clearInterval(autoInterval)
+  }
+}
+
+// Đấu Yêu (minigame simulated)
+function challenge(){
+  // reward stones and maybe merit
+  const win = Math.random() < 0.6
+  if(win){
+    const gained = Math.floor(1 + Math.random()*3)
+    state.stones += gained
+    state.merit += 1
+    log(`Thắng đấu yêu! Nhận ${gained} Linh Thạch`)
+  } else {
+    log('Thua đấu yêu. Lần sau cố gắng!')
+  }
+  render()
+}
+
+// Gacha
+function gacha(){
+  if(state.stones <=0){ log('Không đủ Linh Thạch'); return }
+  state.stones--
+  const r = Math.random()
+  if(r < 0.02){ // very rare - perfect artifact
+    const art = {name: 'Pháp Bảo - Thần Trời', power: 50}
+    state.artifacts.push(art)
+    log('Quay trúng Pháp Bảo Thần Trời!')
+  } else if(r < 0.2){
+    const pill = {name: 'Đan Dược Thượng', heal: 50}
+    state.pills.push(pill)
+    log('Quay trúng Đan Dược Thượng')
+  } else if(r < 0.4){
+    const sup = {name: 'Hỗ Trợ Tốc'}
+    state.supports.push(sup)
+    log('Nhận Hệ Thống Hỗ Trợ (tăng tốc tu luyện tạm thời)')
+  } else {
+    log('Nhận vật phẩm thường: Lục Dị Tinh Thạch')
+  }
+  render()
+}
+
+function usePill(i){
+  const p = state.pills.splice(i,1)[0]
+  if(!p) return
+  state.exp += 50
+  log('Dùng đan dược: +' + 50 + ' EXP')
+  render()
+}
+function useArtifact(i){
+  const a = state.artifacts[i]
+  if(!a) return
+  // artifacts grant big bonus: permanent support
+  state.supports.push({name: 'Pháp Bảo Nội Hệ'})
+  state.artifacts.splice(i,1)
+  log('Kích hoạt Pháp Bảo: ' + a.name)
+  render()
+}
+
+// Forge
+function forge(){
+  if(state.energy < 50){ log('Không đủ nội lực để rèn'); return }
+  state.energy -= 50
+  state.merit += Math.floor(Math.random()*3)
+  log('Rèn thành công, nhận công đức')
+  render()
+}
+
+// Hunt - rơi công đức
+function hunt(){
+  const got = Math.floor(Math.random()*5)
+  state.merit += got
+  log('Đào xong, nhận ' + got + ' Công Đức')
+  render()
+}
+
+// Summon system (hiếm)
+function summon(){
+  if(Math.random() < 0.02){ state.hasSystem = true; log('Bạn nhận được Hệ Thống Hỗ Trợ! (rất hiếm)') }
+  else log('Gọi thất bại...')
+  render()
+}
+
+// Buy stone (demo)
+function buyStone(){ state.stones += 1; log('Mua 1 Linh Thạch (tiền ảo)'); render() }
+
+// Kết đạo lữ
+function setPartner(){
+  const p = $('partnerSelect').value
+  state.partner = p
+  if(p === 'songtu'){
+    state.songTuActive = true
+    log('Kết Song Tu - hiệu quả ×10 khi hoạt động')
+  } else {
+    state.songTuActive = false
+    log('Không kích hoạt Song Tu')
+  }
+  render()
+}
+
+// Trùng sinh
+function reincarnate(){
+  if(state.merit < 100){ log('Không đủ Công Đức (>=100) để trùng sinh'); return }
+  state.merit -= 100
+  // random better talent/quality
+  const t = ['Bình Thường','Bá Đạo','Thiên Phú']
+  const q = ['Kém','Trung','Tốt','Xảo']
+  state.talent = t[Math.floor(Math.random()*t.length)]
+  state.quality = q[Math.floor(Math.random()*q.length)]
+  // reward: choose a cốt
+  log('Trùng Sinh thành công! Căn cơ thay đổi: ' + state.talent + ' — ' + state.quality)
+  render()
+}
+
+// Choose cốt
+function chooseCoot(){
+  if(state.levelIndex < 3){ log('Cần đạt cảnh giới cao hơn để chọn Cốt'); return }
+  // simple random pick
+  const types = ['Tiên Cốt','Ma Cốt','Thánh Cốt','Đế Cốt']
+  const pick = types[Math.floor(Math.random()*types.length)]
+  // cốt tăng multiplier
+  state.supports.push({name: pick})
+  log('Bạn đã nhận: ' + pick + '. Tăng tốc tu luyện mạnh nhưng yêu cầu cảnh giới sau này.')
+  render()
+}
+
+// choose cốt button
+$('chooseCoot').addEventListener('click', chooseCoot)
+$('reincarnate').addEventListener('click', reincarnate)
+$('setPartner').addEventListener('click', setPartner)
+$('trainBtn').addEventListener('click', trainClick)
+$('autoTrain').addEventListener('click', toggleAuto)
+$('challenge').addEventListener('click', challenge)
+$('gachaBtn').addEventListener('click', gacha)
+$('forgeBtn').addEventListener('click', forge)
+$('huntBtn').addEventListener('click', hunt)
+$('usePillBtn').addEventListener('click', ()=>{ if(state.pills.length) usePill(0); else log('Không có đan dược') })
+$('useArtBtn').addEventListener('click', ()=>{ if(state.artifacts.length) useArtifact(0); else log('Không có pháp bảo') })
+$('summonBtn').addEventListener('click', summon)
+$('buyStoneBtn').addEventListener('click', buyStone)
+$('gachaBtn').addEventListener('click', gacha)
+
+// save/load
+function saveGame(){ localStorage.setItem('tt_save', JSON.stringify(state)); log('Đã lưu (localStorage)') }
+function loadGame(){ const s = localStorage.getItem('tt_save'); if(!s){ log('Không tìm thấy save'); return } state = JSON.parse(s); log('Đã tải save'); render() }
+$('saveBtn').addEventListener('click', saveGame)
+$('loadBtn').addEventListener('click', loadGame)
+$('exportBtn').addEventListener('click', ()=>{ const s = btoa(JSON.stringify(state)); prompt('Sao chép save của bạn (Base64):', s) })
+$('importBtn').addEventListener('click', ()=>{ const v = $('importArea').value.trim(); if(!v) { log('Dán save rồi nhấn Nhập'); return } try{ state = JSON.parse(atob(v)); log('Import thành công'); render() } catch(e){ log('Import thất bại: ' + e) } })
+$('resetBtn').addEventListener('click', ()=>{ if(confirm('Reset toàn bộ tiến trình?')){ state = JSON.parse(JSON.stringify(defaultState)); saveGame(); render(); log('Đã reset game') } })
+
+// apply factor
+$('applyFactor').addEventListener('click', ()=>{ const v = parseInt($('slowFactor').value)||50; state.slowFactor = Math.max(1, v); log('Áp dụng hệ số chậm ×' + state.slowFactor); render() })
+
+// initial render
+render()
+
+// =========================
+// Extra tiny polish: automatic slow passive gain
+setInterval(()=>{
+  // passive micro gain: very slow because of slowFactor
+  const passive = Math.max(0, Math.floor(0.2 * (50/state.slowFactor)))
+  state.exp += passive
+  if(passive>0) checkLevelUp()
+  render()
+}, 5000)
+
+// expose some functions to inline onclick in generated badges
+window.useArtifact = function(i){ useArtifact(i); }
+window.usePill = function(i){ usePill(i); }
+
+</script></body>
+</html>
